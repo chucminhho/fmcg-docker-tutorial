@@ -1,0 +1,2 @@
+docker login -u chuckho311
+dckr_pat_OYFX9gr6OKA-XSE8jYLSuOr4FeU

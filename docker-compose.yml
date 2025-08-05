@@ -1,0 +1,62 @@
+# This file defines a multi-service application for Docker Compose.
+# NOTE: The 'version' tag at the top is now considered obsolete by modern
+# versions of Docker Compose and can be safely removed.
+
+services:
+  # This is the 'webapp' service, which is our custom Node.js application.
+  # The name 'webapp' is important as it becomes a network hostname.
+  webapp:
+    # 'build: .' tells Docker Compose to look for a 'Dockerfile' in the
+    # current directory and build an image from it.
+    build: .
+    ports:
+      # This maps port 8080 on your host Windows machine to port 3000
+      # inside the 'webapp' container. This is how you access it from your browser.
+      - "8080:3000"
+    environment:
+      # These environment variables are passed into the 'webapp' container.
+      # Our Node.js code (index.js) reads these to know how to connect to the database.
+      - POSTGRES_USER=myuser
+      - POSTGRES_PASSWORD=mypassword
+      - POSTGRES_DB=fmcg_db
+    depends_on:
+      # This section controls the startup order.
+      db:
+        # This condition is critical. It tells the 'webapp' service to wait
+        # not just for the 'db' container to start, but for its healthcheck
+        # to report a "healthy" status. This solves the race condition.
+        condition: service_healthy
+
+  # This is the 'db' service, which will run our PostgreSQL database.
+  db:
+    # We use a pre-built, official 'postgres' image directly from Docker Hub.
+    # The '15-alpine' tag specifies a specific version using a lightweight Linux distro.
+    image: postgres:15-alpine
+    environment:
+      # These environment variables are used by the 'postgres' image itself
+      # on its first run to automatically create a database and a user.
+      - POSTGRES_USER=myuser
+      - POSTGRES_PASSWORD=mypassword
+      - POSTGRES_DB=fmcg_db
+    volumes:
+      # This mounts a 'named volume' called 'db-data' to the directory inside
+      # the container where PostgreSQL stores its data. This ensures that even
+      # if the 'db' container is removed, our data persists.
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # This section defines how Docker should check if the database is truly ready.
+      # The 'pg_isready' command is a utility included in the postgres image.
+      test: ["CMD-SHELL", "pg_isready -U myuser -d fmcg_db"]
+      # Run the check every 5 seconds.
+      interval: 5s
+      # Give the check 5 seconds to respond before considering it a failure.
+      timeout: 5s
+      # The container will be marked 'unhealthy' after 5 consecutive failures.
+      retries: 5
+
+# This top-level 'volumes' key is where we formally declare our named volumes.
+# This allows Docker Compose to manage the volume's lifecycle.
+volumes:
+  # This declares the 'db-data' named volume. Docker will handle creating
+  # and managing the actual storage space for this on your host machine.
+  db-data:

@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: webapp-deployment
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: webapp
+  template:
+    metadata:
+      labels:
+        app: webapp
+    spec:
+      # --- NEW SECTION: ADD THIS INIT CONTAINER ---
+      initContainers:
+      - name: wait-for-db
+        # Use an image that has shell and networking tools
+        image: busybox:1.28
+        # This command will try to resolve the DNS name 'postgres-svc'.
+        # It will loop and sleep until the service is reachable, then exit successfully.
+        command: ['sh', '-c', 'until nc -z -v postgres-svc 5432; do echo "Waiting for db port to open..."; sleep 2; done;']
+      # --- END NEW SECTION ---
+      containers:
+      - name: webapp
+        image: fmcg-app-webapp
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 3000
+        env:
+        - name: POSTGRES_USER
+          value: "myuser"
+        - name: POSTGRES_DB
+          value: "fmcg_db"
+        - name: POSTGRES_HOST
+          value: "postgres-svc"
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: fmcg-db-secret
+              key: POSTGRES_PASSWORD

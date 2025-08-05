@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-svc # Our webapp will connect to this DNS name
+spec:
+  selector:
+    app: postgres # Routes traffic to Pods with the label 'app: postgres'
+  ports:
+  - protocol: TCP
+    port: 5432
+    targetPort: 5432
